@@ -1,0 +1,703 @@
+openapi: 3.1.0
+info:
+  title: GitHub Insight Campus API
+  version: 1.0.0
+  description: Browser-safe DTO contract for Campus Atlas. Authentication uses an HttpOnly session cookie.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+paths:
+  /auth/login:
+    post:
+      operationId: facultyLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Faculty or coordinator session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /auth/logout:
+    post:
+      operationId: signOut
+      responses:
+        "200":
+          description: Session ended
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /session:
+    get:
+      operationId: getSession
+      responses:
+        "200":
+          description: Current demo or authenticated session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+  /auth/github:
+    post:
+      operationId: startGithubSignIn
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Sign-in handoff status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /eligibility:
+    post:
+      operationId: verifyEligibility
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string, enum: [faculty-approval, invite-code, college-email] }
+      responses:
+        "202":
+          description: Eligibility verification request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /students/profile:
+    put:
+      operationId: updateStudentProfile
+      responses:
+        "200":
+          description: Updated academic profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+  /consents:
+    post:
+      operationId: saveConsent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accepted]
+              properties:
+                accepted: { type: boolean }
+      responses:
+        "200":
+          description: Consent status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /goals/weekly:
+    get:
+      operationId: getWeeklyGoal
+      responses:
+        "200":
+          description: Student's personal weekly focus
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeeklyGoal" }
+    put:
+      operationId: saveWeeklyGoal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [goal]
+              properties:
+                goal: { type: string }
+      responses:
+        "200":
+          description: Goal update status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /sync/refresh:
+    post:
+      operationId: startInitialSync
+      responses:
+        "202":
+          description: Sync job enqueued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /repositories:
+    get:
+      operationId: listRepositories
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Paginated repositories visible to the session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepositoryPage" }
+  /repositories/selection:
+    put:
+      operationId: updateRepositorySelection
+      responses:
+        "200":
+          description: Updated selected repositories
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /dashboard:
+    get:
+      operationId: getDashboard
+      parameters:
+        - { name: role, in: query, schema: { $ref: "#/components/schemas/Role" } }
+      responses:
+        "200":
+          description: Dashboard DTO
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+  /students:
+    get:
+      operationId: listStudents
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: section, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Paginated eligible directory
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPage" }
+  /students/{studentId}:
+    get:
+      operationId: getStudent
+      parameters:
+        - { name: studentId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Student DTO subject to role and ownership policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+  /students/{studentId}/contributions:
+    get:
+      operationId: getStudentContributions
+      parameters:
+        - { name: studentId, in: path, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Daily contribution activity for the authorized student
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contributions" }
+  /projects:
+    get:
+      operationId: listProjects
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Limit"
+        - { name: q, in: query, schema: { type: string } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: section, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Project list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectPage" }
+    post:
+      operationId: createProject
+      responses:
+        "201":
+          description: Created project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+  /projects/{projectId}/milestones:
+    patch:
+      operationId: updateMilestones
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Updated milestone list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+  /projects/{projectId}/feedback:
+    post:
+      operationId: addMentorFeedback
+      parameters:
+        - { name: projectId, in: path, required: true, schema: { type: string } }
+      responses:
+        "201":
+          description: Feedback action status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /skills/declarations:
+    post:
+      operationId: declareSkill
+      responses:
+        "200":
+          description: Skill declaration status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /skills/reviews:
+    post:
+      operationId: requestSkillReview
+      responses:
+        "202":
+          description: Mentor skill review request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /portfolio:
+    put:
+      operationId: updatePortfolio
+      responses:
+        "200":
+          description: Portfolio visibility and selection status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /privacy/visibility:
+    put:
+      operationId: updateProfileVisibility
+      responses:
+        "200":
+          description: Profile visibility status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /reports/{period}:
+    get:
+      operationId: getReport
+      parameters:
+        - { name: period, in: path, required: true, schema: { type: string, enum: [weekly, monthly] } }
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: section, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Report summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+  /reports/export:
+    post:
+      operationId: exportReport
+      responses:
+        "200":
+          description: Export action status; export access is audited
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /notifications:
+    get:
+      operationId: listNotifications
+      responses:
+        "200":
+          description: Notification center
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationList" }
+  /notifications/preferences:
+    patch:
+      operationId: updateNotificationPreferences
+      responses:
+        "200":
+          description: Updated preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /privacy:
+    get:
+      operationId: getDataPassport
+      responses:
+        "200":
+          description: Student data and visibility summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DataPassport" }
+  /privacy/requests:
+    post:
+      operationId: createDataRequest
+      responses:
+        "202":
+          description: Correction/deletion request accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /analytics/department:
+    get:
+      operationId: getDepartmentAnalytics
+      parameters:
+        - { name: year, in: query, schema: { type: integer } }
+        - { name: section, in: query, schema: { type: string } }
+        - { name: firstYear, in: query, schema: { type: integer } }
+        - { name: secondYear, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: Aggregated department-only analytics
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+  /analytics/contributions:
+    get:
+      operationId: getCohortContributions
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: year, in: query, schema: { type: integer, minimum: 1, maximum: 4 } }
+        - { name: section, in: query, schema: { type: string } }
+        - { name: aggregation, in: query, schema: { type: string, enum: [sum, average], default: sum } }
+      responses:
+        "200":
+          description: Aggregate cohort contributions with no individual ranking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CohortContributions" }
+  /support-radar:
+    get:
+      operationId: getSupportRadar
+      responses:
+        "200":
+          description: Explainable check-in suggestions, not student scores
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentPage" }
+  /support-radar/{studentId}/check-in:
+    post:
+      operationId: sendSupportCheckIn
+      parameters:
+        - { name: studentId, in: path, required: true, schema: { type: string } }
+      responses:
+        "202":
+          description: A supportive check-in draft was created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /club/events:
+    get:
+      operationId: listClubEvents
+      responses:
+        "200":
+          description: Events and challenges
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventList" }
+  /club/events/{eventId}/participation:
+    put:
+      operationId: updateEventParticipation
+      parameters:
+        - { name: eventId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Opt-in participation status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActionResult" }
+  /audit:
+    get:
+      operationId: listAuditEvents
+      responses:
+        "200":
+          description: Authorized audit activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditList" }
+  /sync/status:
+    get:
+      operationId: getSyncStatus
+      responses:
+        "200":
+          description: Sync and queue health without secrets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncStatus" }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: campus_session
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+  schemas:
+    Role:
+      type: string
+      enum: [student, faculty, coordinator, admin]
+    Session:
+      type: object
+      required: [user, demo]
+      properties:
+        user: { $ref: "#/components/schemas/Student" }
+        demo: { type: boolean }
+    WeeklyGoal:
+      type: object
+      required: [goal]
+      properties:
+        goal: { type: string }
+    ActionResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+    Student:
+      type: object
+      required: [id, name, username, year, section, role, activityDays, projects, skills, lastSync]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        username: { type: string }
+        avatar: { type: string }
+        year: { type: integer }
+        section: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        activityDays: { type: integer }
+        projects: { type: integer }
+        skills: { type: array, items: { type: string } }
+        lastSync: { type: string }
+        supportReasons: { type: array, items: { type: string } }
+    ContributionDay:
+      type: object
+      required: [date, commits, prs, reviews, issues, total]
+      properties:
+        date: { type: string, format: date }
+        commits: { type: number, minimum: 0 }
+        prs: { type: number, minimum: 0 }
+        reviews: { type: number, minimum: 0 }
+        issues: { type: number, minimum: 0 }
+        total: { type: number, minimum: 0 }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [id, kind, message, repository]
+            properties:
+              id: { type: string }
+              kind: { type: string, enum: [commit, pull request, review, issue] }
+              message: { type: string }
+              repository: { type: string }
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              language: { type: string }
+    Contributions:
+      type: object
+      required: [days]
+      properties:
+        days: { type: array, maxItems: 366, items: { $ref: "#/components/schemas/ContributionDay" } }
+    CohortContributions:
+      type: object
+      required: [days, students, aggregation]
+      properties:
+        days: { type: array, maxItems: 366, items: { $ref: "#/components/schemas/ContributionDay" } }
+        students: { type: integer, minimum: 0 }
+        aggregation: { type: string, enum: [sum, average] }
+    StudentPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Student" } }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    Repository:
+      type: object
+      required: [id, name, description, language, visibility, selected, stars, updatedAt, health]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        language: { type: string }
+        visibility: { type: string, enum: [public, private] }
+        selected: { type: boolean }
+        stars: { type: integer }
+        updatedAt: { type: string }
+        health: { type: integer }
+    RepositoryPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Repository" } }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    Commit:
+      type: object
+      required: [id, message, repository, branch, date, additions, deletions]
+      properties:
+        id: { type: string }
+        message: { type: string }
+        repository: { type: string }
+        branch: { type: string }
+        date: { type: string }
+        additions: { type: integer }
+        deletions: { type: integer }
+    Skill:
+      type: object
+      required: [name, level, state, evidence]
+      properties:
+        name: { type: string }
+        level: { type: number }
+        state: { type: string, enum: [detected, declared, verified] }
+        evidence: { type: array, items: { type: string } }
+    Milestone:
+      type: object
+      required: [id, title, progress, dueDate, status]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        progress: { type: integer }
+        dueDate: { type: string }
+        status: { type: string }
+    Project:
+      type: object
+      required: [id, name, description, progress, status, milestones, members, repository]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        progress: { type: integer }
+        status: { type: string }
+        milestones: { type: array, items: { $ref: "#/components/schemas/Milestone" } }
+        members: { type: array, items: { type: string } }
+        repository: { type: string }
+    ProjectPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+    Dashboard:
+      type: object
+      required: [summary, department, trend, commits, repositories, skills, projects, journey]
+      properties:
+        summary:
+          type: object
+          required: [activeDays, repositories, projects, syncStatus, lastSync, eligibleStudents, activeProjects, sharedRepositories, followUps, technologiesDetected]
+          properties:
+            activeDays: { type: integer }
+            repositories: { type: integer }
+            projects: { type: integer }
+            syncStatus: { type: string }
+            lastSync: { type: string }
+            eligibleStudents: { type: integer }
+            activeProjects: { type: integer }
+            sharedRepositories: { type: integer }
+            followUps: { type: integer }
+            technologiesDetected: { type: integer }
+        department:
+          type: object
+          required: [technologyAdoption, cohortCompare, recentUpdates]
+          properties:
+            technologyAdoption:
+              type: array
+              items:
+                type: object
+                required: [name, count, percent]
+                properties:
+                  name: { type: string }
+                  count: { type: integer }
+                  percent: { type: integer }
+            cohortCompare:
+              type: array
+              items:
+                type: object
+                required: [group, technology, first, firstPercent, second, secondPercent]
+                properties:
+                  group: { type: string }
+                  technology: { type: string }
+                  first: { type: string }
+                  firstPercent: { type: integer }
+                  second: { type: string }
+                  secondPercent: { type: integer }
+            recentUpdates:
+              type: array
+              items:
+                type: object
+                required: [id, title, project, cohort, detail]
+                properties:
+                  id: { type: string }
+                  title: { type: string }
+                  project: { type: string }
+                  cohort: { type: string }
+                  detail: { type: string }
+        trend: { type: array, items: { type: object } }
+        commits: { type: array, items: { $ref: "#/components/schemas/Commit" } }
+        repositories: { type: array, items: { $ref: "#/components/schemas/Repository" } }
+        skills: { type: array, items: { $ref: "#/components/schemas/Skill" } }
+        projects: { type: array, items: { $ref: "#/components/schemas/Project" } }
+        journey: { type: array, items: { type: object } }
+    Report:
+      type: object
+      required: [period, title, insights, deadlines]
+      properties:
+        period: { type: string }
+        title: { type: string }
+        insights: { type: array, items: { type: string } }
+        deadlines: { type: array, items: { type: string } }
+    NotificationList:
+      type: object
+      required: [items, unread]
+      properties:
+        items: { type: array, items: { type: object } }
+        unread: { type: integer }
+    DataPassport:
+      type: object
+      required: [collected, visibility, views]
+      properties:
+        collected: { type: array, items: { type: string } }
+        visibility: { type: array, items: { type: object } }
+        views: { type: array, items: { type: object } }
+    EventList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { type: object } }
+    AuditList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { type: object } }
+    SyncStatus:
+      type: object
+      required: [status, lastSync, queueDepth, errors]
+      properties:
+        status: { type: string }
+        lastSync: { type: string }
+        queueDepth: { type: integer }
+        errors: { type: array, items: { type: string } }

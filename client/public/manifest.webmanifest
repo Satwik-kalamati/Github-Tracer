@@ -1,0 +1,17 @@
+{
+  "name": "Campus Atlas · GitHub Insight",
+  "short_name": "Campus Atlas",
+  "description": "A thoughtful campus atlas for student growth, projects, and mentoring.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
+  "icons": [
+    {
+      "src": "/atlas.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
+import { env } from "../config/env.js";
+
+const studentSchema = new mongoose.Schema(
+  {
+    rollNumber: {
+      type: String,
+      required: [true, "Roll number is required"],
+      unique: true,
+      trim: true,
+      uppercase: true,
+      index: true,
+    },
+    fullName: {
+      type: String,
+      required: [true, "Full name is required"],
+      trim: true,
+      maxlength: [100, "Name cannot exceed 100 characters"],
+    },
+    name: {
+      type: String,
+      trim: true,
+    },
+    universityEmail: {
+      type: String,
+      required: [true, "University email is required"],
+      unique: true,
+      trim: true,
+      lowercase: true,
+      index: true,
+      match: [
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+        "Please provide a valid email address",
+      ],
+    },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+    },
+    department: {
+      type: String,
+      required: [true, "Department is required"],
+      trim: true,
+      enum: {
+        values: ["CSE", "ECE", "EEE", "MECH", "CIVIL", "IT", "AIDS", "CSBS"],
+        message: "{VALUE} is not a valid department",
+      },
+      default: "CSE",
+      index: true,
+    },
+    batch: {
+      type: String,
+      required: [true, "Academic batch is required"],
+      trim: true,
+      match: [/^\d{4}-\d{4}$/, "Batch must be in YYYY-YYYY format"],
+      default: "2024-2028",
+      index: true,
+    },
+    section: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "A",
+    },
+    githubUsername: {
+      type: String,
+      required: [true, "GitHub username is required"],
+      unique: true,
+      trim: true,
+      lowercase: true,
+      index: true,
+    },
+    githubId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    githubVerified: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    avatarUrl: {
+      type: String,
+      default: "",
+    },
+    avatar: {
+      type: String,
+      default: "",
+    },
+    bio: {
+      type: String,
+      default: "",
+    },
+    publicRepoCount: {
+      type: Number,
+      default: 0,
+    },
+    trackAllPublicRepos: {
+      type: Boolean,
+      default: true,
+    },
+    trackedRepositories: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Repository",
+      },
+    ],
+    status: {
+      type: String,
+      enum: ["active", "inactive"],
+      default: "active",
+      index: true,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
+    role: {
+      type: String,
+      enum: ["student"],
+      default: "student",
+      index: true,
+    },
+    registeredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Staff",
+      default: null,
+    },
+    registeredAt: {
+      type: Date,
+      default: Date.now,
+    },
+    ownershipVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    lastSyncedAt: {
+      type: Date,
+      default: null,
+      index: true,
+    },
+    syncStatus: {
+      type: String,
+      enum: ["pending", "in_progress", "synced", "failed"],
+      default: "pending",
+      index: true,
+    },
+    currentStreak: {
+      type: Number,
+      default: 0,
+    },
+    longestStreak: {
+      type: Number,
+      default: 0,
+    },
+    totalContributions: {
+      type: Number,
+      default: 0,
+    },
+    activityScore: {
+      type: Number,
+      default: 0,
+    },
+    deletedAt: {
+      type: Date,
+      default: null,
+    },
+    githubAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "GithubAccount",
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(doc, ret) {
+        delete ret.__v;
+        return ret;
+      },
+    },
+    toObject: {
+      transform(doc, ret) {
+        delete ret.__v;
+        return ret;
+      },
+    },
+  }
+);
+
+// Synchronize legacy alias fields automatically before validation
+studentSchema.pre("validate", function () {
+  if (this.fullName && !this.name) this.name = this.fullName;
+  if (this.name && !this.fullName) this.fullName = this.name;
+  if (this.universityEmail && !this.email) this.email = this.universityEmail;
+  if (this.email && !this.universityEmail) this.universityEmail = this.email;
+  if (!this.rollNumber) {
+    const rnd = Math.floor(Math.random() * 800 + 100);
+    this.rollNumber = `24CS${rnd}`;
+  }
+  if (!this.githubUsername) {
+    this.githubUsername = `student_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  }
+  if (!this.batch) this.batch = "2024-2028";
+  if (!this.department) this.department = "CSE";
+  if (this.avatarUrl && !this.avatar) this.avatar = this.avatarUrl;
+  if (this.avatar && !this.avatarUrl) this.avatarUrl = this.avatar;
+  if (this.status) this.isActive = this.status === "active";
+  if (this.isActive !== undefined && !this.status) this.status = this.isActive ? "active" : "inactive";
+});
+
+// Compound indexes for fast admin querying and filtering
+studentSchema.index({ department: 1, batch: 1, status: 1 });
+studentSchema.index({ department: 1, status: 1 });
+studentSchema.index({ fullName: "text", rollNumber: "text", githubUsername: "text" });
+
+// Instance method to generate signed JWT token for Student
+studentSchema.methods.generateAuthToken = function (expiresIn = "15m") {
+  return jwt.sign(
+    {
+      id: this._id,
+      email: this.universityEmail || this.email,
+      role: "student",
+      username: this.githubUsername,
+      name: this.fullName || this.name,
+      type: "student",
+    },
+    env.JWT_SECRET,
+    {
+      expiresIn: expiresIn || env.JWT_EXPIRES_IN,
+    }
+  );
+};
+
+export const Student =
+  mongoose.models.Student || mongoose.model("Student", studentSchema);

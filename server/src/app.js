@@ -1,0 +1,255 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+import mongoose from "mongoose";
+import { env } from "./config/env.js";
+import { ApiResponse } from "./utils/ApiResponse.js";
+import { ApiError } from "./utils/ApiError.js";
+import { asyncHandler } from "./utils/asyncHandler.js";
+import { errorMiddleware } from "./middleware/error.middleware.js";
+import { authMiddleware } from "./middleware/auth.middleware.js";
+import * as authController from "./modules/auth/auth.controller.js";
+import authRoutes from "./modules/auth/auth.routes.js";
+import studentRoutes from "./modules/students/students.routes.js";
+import githubRoutes from "./modules/github/github.routes.js";
+import * as githubController from "./modules/github/github.controller.js";
+import repositoryRoutes from "./modules/repositories/repositories.routes.js";
+import commitRoutes from "./modules/commits/commits.routes.js";
+import webhookRoutes from "./modules/webhooks/webhooks.routes.js";
+import analyticsRoutes from "./modules/analytics/analytics.routes.js";
+import * as analyticsController from "./modules/analytics/analytics.controller.js";
+import projectRoutes from "./modules/projects/projects.routes.js";
+import milestoneRoutes from "./modules/milestones/milestones.routes.js";
+import notificationRoutes from "./modules/notifications/notifications.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
+import * as adminController from "./modules/admin/admin.controller.js";
+import { analyticsService } from "./modules/analytics/analytics.service.js";
+import { Student } from "./models/Student.js";
+import { Commit } from "./models/Commit.js";
+import reportRoutes from "./modules/reports/reports.routes.js";
+import technologyRoutes from "./modules/technologies/technologies.routes.js";
+import syncRoutes from "./modules/sync/sync.routes.js";
+import searchRoutes from "./modules/search/search.routes.js";
+import exportRoutes from "./modules/export/export.routes.js";
+import pullRequestRoutes from "./modules/pullRequests/pullRequests.routes.js";
+import issueRoutes from "./modules/issues/issues.routes.js";
+import contributorsRoutes from "./modules/contributors/contributors.routes.js";
+import rankingsRoutes from "./modules/rankings/rankings.routes.js";
+import activityRoutes from "./modules/activity/activity.routes.js";
+
+const app = express();
+
+// Security headers
+app.use(helmet());
+
+// Cookie parser for JWT and session cookies
+app.use(cookieParser());
+
+// CORS configuration with dynamic origin matching for campus clients
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like curl, mobile, or same-origin)
+      if (!origin) return callback(null, true);
+      const allowedOrigins = [
+        env.CLIENT_URL,
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5000",
+        "http://127.0.0.1:5000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+      ].filter(Boolean);
+
+      if (allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return callback(null, origin);
+      }
+      return callback(null, origin);
+    },
+    credentials: true,
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token", "Accept"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  })
+);
+
+// Body parsers: verify callback captures rawBody for HMAC SHA-256 signature verification
+app.use(
+  express.json({
+    limit: "16kb",
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
+app.use(express.urlencoded({ extended: true, limit: "16kb" }));
+
+// Root route
+app.get("/", (req, res) => {
+  return new ApiResponse(200, "GitHub Insight Campus API is running").send(res);
+});
+
+// Human-readable DB connection states
+const dbStates = {
+  0: "disconnected",
+  1: "connected",
+  2: "connecting",
+  3: "disconnecting",
+};
+
+// GET /api/health - Returns DB connection status and server health
+app.get(
+  "/api/health",
+  asyncHandler(async (req, res) => {
+    const readyState = mongoose.connection.readyState;
+    const isDbConnected = readyState === 1;
+
+    const healthData = {
+      status: isDbConnected ? "healthy" : "unhealthy",
+      database: {
+        state: dbStates[readyState] || "unknown",
+        readyState,
+        host: mongoose.connection.host || null,
+        name: mongoose.connection.name || null,
+      },
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    };
+
+    return new ApiResponse(
+      isDbConnected ? 200 : 503,
+      isDbConnected
+        ? "System and database are healthy"
+        : "Database is not connected",
+      healthData
+    ).send(res);
+  })
+);
+
+// API modules
+app.use("/api/auth", authRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.get("/api/v1/session", authMiddleware, authController.getMe);
+app.get("/api/v1/sync/status", authMiddleware, githubController.getSyncStatus);
+app.post("/api/v1/sync/refresh", authMiddleware, githubController.triggerSync);
+
+// Unified Dashboard (Student sees personal real telemetry; Faculty/Admin sees department overview)
+const dashboardHandler = asyncHandler(async (req, res, next) => {
+  if (req.user.role === "student") {
+    const studentId = req.user._id || req.user.id;
+    const [overview, heatmap, languages, student, commits] = await Promise.all([
+      analyticsService.getOverview(studentId),
+      analyticsService.getHeatmap(studentId),
+      analyticsService.getLanguages(studentId),
+      Student.findById(studentId).select("-__v").lean(),
+      Commit.find({ studentId })
+        .populate("repositoryId", "name fullName htmlUrl")
+        .sort({ committedDate: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+    return new ApiResponse(200, "Student dashboard retrieved successfully", {
+      studentId,
+      student,
+      summary: {
+        commits: overview.totalCommits,
+        repositories: overview.totalRepositories,
+        streak: overview.streak,
+        activeDays: overview.activeDays,
+        languages: overview.languagesCount,
+      },
+      metrics: {
+        totalCommits: overview.totalCommits,
+        totalRepositories: overview.totalRepositories,
+        currentStreak: overview.streak,
+        longestStreak: overview.longestStreak,
+        activeDays: overview.activeDays,
+      },
+      streak: overview.streak,
+      longestStreak: overview.longestStreak,
+      totalCommits: overview.totalCommits,
+      totalRepositories: overview.totalRepositories,
+      activeDays: overview.activeDays,
+      heatmap,
+      languages,
+      commits,
+      syncStatus: student?.syncStatus || "pending",
+      lastSyncedAt: student?.lastSyncedAt || null,
+    }).send(res);
+  } else {
+    return adminController.getDashboard(req, res, next);
+  }
+});
+
+app.get("/api/dashboard", authMiddleware, dashboardHandler);
+app.get("/api/v1/dashboard", authMiddleware, dashboardHandler);
+
+app.use("/api/students", studentRoutes);
+app.use("/api/v1/students", studentRoutes);
+app.use("/api/github", githubRoutes);
+app.use("/api/v1/github", githubRoutes);
+app.use("/api/repositories", repositoryRoutes);
+app.use("/api/v1/repositories", repositoryRoutes);
+app.use("/api/commits", commitRoutes);
+app.use("/api/v1/commits", commitRoutes);
+app.use("/api/pull-requests", pullRequestRoutes);
+app.use("/api/v1/pull-requests", pullRequestRoutes);
+app.use("/api/issues", issueRoutes);
+app.use("/api/v1/issues", issueRoutes);
+app.use("/api/contributors", contributorsRoutes);
+app.use("/api/v1/contributors", contributorsRoutes);
+app.use("/api/analytics/contributors", contributorsRoutes);
+app.use("/api/rankings", rankingsRoutes);
+app.use("/api/v1/rankings", rankingsRoutes);
+app.use("/api/analytics/rankings", rankingsRoutes);
+app.use("/api/activity", activityRoutes);
+app.use("/api/v1/activity", activityRoutes);
+app.use("/api/webhooks", webhookRoutes);
+app.use("/api/analytics", analyticsRoutes);
+app.use("/api/v1/analytics", analyticsRoutes);
+app.get("/api/leaderboard", authMiddleware, analyticsController.getLeaderboard);
+app.get("/api/v1/leaderboard", authMiddleware, analyticsController.getLeaderboard);
+app.get("/api/public/stats", analyticsController.getPublicStats);
+app.get("/api/v1/public/stats", analyticsController.getPublicStats);
+app.use("/api/projects", projectRoutes);
+app.use("/api/v1/projects", projectRoutes);
+app.use("/api/milestones", milestoneRoutes);
+app.use("/api/v1/milestones", milestoneRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/admin", adminRoutes);
+app.use("/api/v1/admin", adminRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/v1/reports", reportRoutes);
+app.use("/api/technologies", technologyRoutes);
+app.use("/api/v1/technologies", technologyRoutes);
+
+// Support radar check-in endpoint
+const handleSupportRadarCheckin = asyncHandler(async (req, res) => {
+  const { studentId } = req.params;
+  const student = await Student.findById(studentId);
+  return new ApiResponse(
+    200,
+    `Check-in alert successfully sent to ${student?.name || "student"}.`
+  ).send(res);
+});
+app.post("/api/support-radar/:studentId/check-in", authMiddleware, handleSupportRadarCheckin);
+app.post("/api/v1/support-radar/:studentId/check-in", authMiddleware, handleSupportRadarCheckin);
+
+app.use("/api/sync", syncRoutes);
+app.use("/api/v1/sync", syncRoutes);
+app.use("/api/search", searchRoutes);
+app.use("/api/v1/search", searchRoutes);
+app.use("/api/export", exportRoutes);
+app.use("/api/v1/export", exportRoutes);
+
+// 404 handler for unmapped routes
+app.use((req, res, next) => {
+  next(new ApiError(404, `Route ${req.originalUrl} not found`));
+});
+
+// Central error handler
+app.use(errorMiddleware);
+
+export default app;

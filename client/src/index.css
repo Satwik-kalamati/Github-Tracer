@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@import "./styles/theme.css";
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+[data-theme='light'] {
+  --bg: #faf5f7;
+  --surface: #ffffff;
+  --surface-2: #f6eef1;
+  --border: #eadde2;
+  --text: #1c1217;
+  --text-muted: #6b5a62;
+  --accent: #e11d48;
+  --accent-soft: #fde8ee;
+}
+
+.dark,
+[data-theme='dark'] {
+  --bg: #0b0508;
+  --surface: #150a10;
+  --surface-2: #1d0e16;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f5eef1;
+  --text-muted: #b9a5ad;
+  --accent: #e11d48;
+  --accent-soft: rgba(225, 29, 72, 0.15);
+}
+
+[data-theme='light'] [data-cosmic-overlay],
+:root:not(.dark) [data-cosmic-overlay] {
+  opacity: 0 !important;
+  display: none !important;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+
+  --font-heading: 'Montserrat', system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-crimson: var(--accent);
+  --color-deep-red: #8b0a1e;
+  --color-maroon: var(--surface-2);
+  --color-night: var(--bg);
+  --color-accent-glow: #ff4d6a;
+
+  --color-text-primary: var(--text);
+  --color-text-body: var(--text);
+  --color-text-secondary: var(--text-muted);
+  --color-text-disabled: rgba(185, 165, 173, 0.45);
+  --color-status-in-progress: #ff6b81;
+  --color-status-completed: #34d399;
+
+  --color-glass: var(--surface);
+  --color-glass-border: var(--border);
+  --color-glass-border-hover: rgba(255, 255, 255, 0.16);
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-body);
+  color: var(--text);
+  background-color: var(--bg);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-width: 320px;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* Tabular figures for numbers, metrics, dates, and tables */
+.tabular-nums,
+[data-numeric="true"],
+.metric-value,
+.stat-number,
+time,
+td[data-align="right"],
+th[data-align="right"] {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Headings: Montserrat with balance text-wrap and no negative tracking */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+  margin: 0;
+}
+
+/* Paragraphs: Inter with pretty text-wrap, max 70ch */
+p {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-text-body);
+  text-wrap: pretty;
+  max-width: 70ch;
+  margin: 0;
+}
+
+small {
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--color-text-secondary);
+}
+
+/* Global Typography Utility Classes */
+.text-display {
+  font-family: var(--font-heading);
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.text-h1 {
+  font-family: var(--font-heading);
+  font-size: var(--text-h1);
+  line-height: var(--leading-h1);
+  font-weight: var(--weight-h1);
+  letter-spacing: var(--tracking-h1);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.text-h2 {
+  font-family: var(--font-heading);
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: var(--weight-h2);
+  letter-spacing: var(--tracking-h2);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.text-h3 {
+  font-family: var(--font-heading);
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: var(--weight-h3);
+  letter-spacing: var(--tracking-h3);
+  color: var(--color-text-primary);
+  text-wrap: balance;
+}
+
+.text-body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-weight: var(--weight-body);
+  letter-spacing: var(--tracking-body);
+  color: var(--color-text-body);
+  text-wrap: pretty;
+}
+
+.text-body-sm {
+  font-family: var(--font-body);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body-sm);
+  font-weight: var(--weight-body-sm);
+  letter-spacing: var(--tracking-body-sm);
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+.text-label {
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: var(--weight-label);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.text-caption {
+  font-family: var(--font-body);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  font-weight: var(--weight-caption);
+  letter-spacing: var(--tracking-caption);
+  color: var(--color-text-secondary);
+}
+
+.text-metric {
+  font-family: var(--font-heading);
+  font-size: var(--text-metric);
+  line-height: var(--leading-metric);
+  font-weight: var(--weight-metric);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--color-text-primary);
+}
+
+.text-button {
+  font-family: var(--font-body);
+  font-size: var(--text-button);
+  line-height: var(--leading-button);
+  font-weight: var(--weight-button);
+  letter-spacing: var(--tracking-button);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+/* Section Eyebrow Labels: 12px uppercase, letter-spacing 0.08em, 70% white */
+.section-eyebrow {
+  display: block;
+  font-family: var(--font-body);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.70);
+  margin-bottom: 0.5rem;
+}
+
+/* Card descriptions */
+.card-description {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 62ch;
+}
